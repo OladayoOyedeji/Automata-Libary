@@ -10,6 +10,7 @@
 #define DFA_H
 
 #include "STL_util.h"
+#include "helpers.h"
 
 template < typename Q_t, typename S_t >
 class DFA;
@@ -47,6 +48,7 @@ public:
     DFA<PairQQ, S_t> union_(       const DFA & M) const;
     DFA & compDFA();
     DFA<int, S_t> baseDFA(int start=0) const;
+    void print_graph() const;
     
     Q_t   q0_;
     SetUq Q_;
@@ -54,6 +56,49 @@ public:
     Mapt  delta_;
     SetUq F_;
 };
+
+template <typename Q_t, typename S_t>
+void DFA<Q_t, S_t>::print_graph() const
+{
+    // string name;
+    // cout << "name the file: ";
+    // cin >> name;
+    // name = "graph/" + name + "/graph.dot";
+    
+    // filesystem::path file_path = name;
+    // filesystem::create_directories(file_path.parent_path());
+    
+    ofstream file("graph/graph.dot");
+
+    if (!file)
+        cerr << "error openning file\n";
+    
+    unordered_map<Q_t, string> state_labeller;
+    state_labeller[q0_] = "q0";
+    
+    int label_count = 1;
+
+    file << "digraph G\n{\n\tgraph [ dpi = 300 ];\n";
+    for (const auto & state: Q_)
+    {
+        for (const auto & alphabet: sigma_)
+        {
+            auto p = delta_.find({state, alphabet});
+            if (p == delta_.end())
+                cerr << "problemmmmm\n";
+            file << "\t" << state << "->" << p->second << ";\n";
+        }
+        string label;
+        if (state_labeller.find(state) == state_labeller.end())
+            label = "q" + to_string(label_count++);
+        else
+            label = state_labeller[state];
+        
+        file << '\t' << state << "[shape=circle, fontsize=10, label=\"[" + label + "\"];\n";
+    }
+    file << "}";
+    file.close();
+}
 
 template <typename Q_t, typename S_t>
 DFA<Q_t, S_t>::DFA(const SetUs & sigma, const SetUq & Q,
@@ -280,6 +325,7 @@ void walk(const pair<Q_t, Q_t> & qi,
 template <typename S_t, typename Q_t >
 ostream & operator<<(ostream & cout, const DFA< S_t, Q_t > & M)
 {
+    M.print_graph();
     cout << "M:" << endl;
     cout << "\tSigma: " << M.sigma_ << endl;
     cout << "\tStart State: " << M.q0_ << endl;

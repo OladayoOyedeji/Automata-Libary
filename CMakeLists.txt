@@ -3,11 +3,12 @@ project(Automata VERSION 1.0 LANGUAGES CXX)
 
 add_executable(${PROJECT_NAME}
     src/main.cpp
-    include/NFA.h
-    include/DFA.h
-    include/CFG.h
-    include/Regex.h
-    include/STL_util.h
+    # include/NFA.h
+    # include/DFA.h
+    # include/CFG.h
+    # include/Regex.h
+    # include/STL_util.h
+    src/helpers.cpp
 )
 
 target_include_directories(${PROJECT_NAME}

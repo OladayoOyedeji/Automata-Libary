@@ -10,6 +10,10 @@ d doc:
 	doxygen docs/Doxyfile
 	$(MAKE) -C docs/latex
 	cp docs/latex/refman.pdf docs/documentation.pdf
+
+g:
+	dot -Tps graph/graph.dot -o graph/graph.ps
+	magick graph/graph.ps graph/graph.jpg
 r:
 	build/Automata
 c:

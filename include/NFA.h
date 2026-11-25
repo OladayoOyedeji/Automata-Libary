@@ -52,34 +52,14 @@ public:
         : q0_(0), Q_({0}), sigma_({}), F_({0})
     {}
 
-    NFA operator=(const NFA & N)
-    {
-        sigma_ = N.sigma_;
-        Q_     = N.Q_;
-        F_     = N.F_;
-        q0_    = N.q0_;
-        delta_ = N.delta_;
-        epDt_  = N.epDt_;
-
-        return *this;
-    }
+    NFA operator=(const NFA & N);
     bool operator()(const vector<S_t> & word, bool verbose=false);
     NFA<int, S_t> union_(const NFA & N) const;
     NFA<int, S_t> concatenate(const NFA & N) const;
     NFA<int, S_t> KleneStar() const;
     NFA<int, S_t> baseNFA(int start=0) const;
     SetUq         epsilon_closure(const SetUq & S) const;
-    void insert(const S_t & a)
-    {
-        int size = Q_.size();
-        if (size == 0)
-        {
-            q0_ = size;
-        }
-        Q_.insert(q0_);
-        
-    }
-    
+    void insert(const S_t & a);
     int size() const
     {
         return Q_.size();
@@ -93,6 +73,31 @@ public:
     Map   epDt_;
     
 };
+
+template <typename Q_t, typename S_t>
+NFA<Q_t, S_t> NFA<Q_t, S_t>::operator=(const NFA<Q_t, S_t> & N)
+{
+    sigma_ = N.sigma_;
+    Q_     = N.Q_;
+    F_     = N.F_;
+    q0_    = N.q0_;
+    delta_ = N.delta_;
+    epDt_  = N.epDt_;
+
+    return *this;
+}
+
+template <typename Q_t, typename S_t>
+void NFA<Q_t, S_t>::insert(const S_t & a)
+{
+    int size = Q_.size();
+    if (size == 0)
+    {
+        q0_ = size;
+    }
+    Q_.insert(q0_);
+        
+}
 
 template <typename Q_t, typename S_t>
 NFA<Q_t, S_t>::NFA(const SetUs & sigma, const SetUq & Q,

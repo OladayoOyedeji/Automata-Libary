@@ -2,6 +2,7 @@
 #define CFG_H
 
 #include "STL_util.h"
+#include "helpers.h"
 #include <variant>
 
 template <typename V_t, typename S_t>
@@ -32,29 +33,7 @@ public:
     {
         sigma_.insert(t);
     }
-    void add_production(const V_t & v, const Body & b)
-    {
-        V_.insert(v);
-        bool flag = true;
-        for (auto & sym: b)
-        {
-            if (sym.index() == 0)
-            {
-                V_t var = get<0>(sym);
-                V_.insert(var);
-                flag = false;
-            }
-            else
-            {
-                S_t term = get<1>(sym);
-                sigma_.insert(term);
-            }
-        }
-
-        if (flag) TERMINALS_.insert(v);
-
-        P_[v].insert(b);
-    }
+    void add_production(const V_t & v, const Body & b);
     void add_e_transition(const V_t & v)
     {
         V_.insert(v);
@@ -64,6 +43,7 @@ public:
     void remove_unit_productions();
     void remove_useless_variables();
     void Normalize();
+    CFG<int, S_t> baseCFG(int start) const;
     
     
     Setv  V_;
@@ -74,18 +54,139 @@ public:
     Setv  TERMINALS_;
 };
 
+// template< typename V_t, typename S_t >
+// void get_V_T_variables(unordered_map<V_t, T_t> & m) const
+// {
+//     for (auto var: V_)
+//     {
+//         auto it = P_.find(var);
+        
+//         if (it == P_.end()) continue;
+        
+//         for (auto symlis: it->second)
+//         {
+//             if (symlis.size() == 1)
+//             {
+//                 auto p = symlis.begin();
+//                 int index = p->index();
+//                 if (index == 1)
+//                 {
+//                     m[var] = get<0>(*p);
+//                 }
+//             }
+//         }
+//     }
+// }
 
 template <typename V_t, typename S_t>
 void CFG<V_t, S_t>::Normalize()
 {
     // remove stuff
     // remove epsilon_productions
+    cout << *this << endl;
     remove_E_productions();
+    
     // remove unit_productions
+    cout << *this << endl;
     remove_unit_productions();
+    
     // useless Variables
+    cout << *this << endl;
     remove_useless_variables();
+
+    // convert to chomski normal form
+    // add a new variables for variable to terminal part
+    unordered_map<S_t, V_t> variable_replacement;
+    MapvB new_P;
+    Setv  new_V = V_;
+    for (auto [variables, bodies]: P_)
+    {
+        for (auto symlist: bodies)
+        {
+            if (symlist.size() == 1)
+            {
+                new_P[variables].insert(symlist);
+                continue;
+            }
+            Body copylist;
+            for (auto sym: symlist)
+            {
+                int index = sym.index();
+                if (index == 1)
+                {
+                    variant<V_t, S_t> p, q;
+                    S_t s = get<1>(sym);
+
+                    if (variable_replacement.find(s) != variable_replacement.end())
+                    {
+                        p.template emplace<0>(variable_replacement[s]);
+                    }
+                    else
+                    {
+                        V_t x = get_new_state(new_V);
+                        new_V.insert(x);
+                        p.template emplace<0>(x);
+
+                        q.template emplace<1>(s);
+                        new_P[x].insert({q});
+                        variable_replacement[s] = x;
+                    }
+                    copylist.push_back(p);
+                }
+                else
+                    copylist.push_back(sym);
+            }
+            new_P[variables].insert(copylist);
+        }
+    }
+
+    // split each list into 2
+    uno4ered_map<Body, V_t > symlist_replacement;
+    for (auto [variables, bodies]: new_P)
+    {
+        for (auto symlist: bodies)
+        {
+            if (symlist.size() <= 2) continue;
+
+            Body list1, list2;
+            
+            auto mid = next(symlist.begin(), symlist.size() / 2);
+
+            list1.splice(list1.begin(), symlist, mid, symlist.end());
+            list2.splice(list2.begin(), symlist, symlist.begin(), mid);
+
+            if (list1.size() >= 2)
+            {
+                variant<V_t, S_t> p, q;
+                if (symlist_replacement.find(list1) != symlist_replacement.end())
+                {
+                    p.template emplace<0>(symlist_replacement[list1]);
+                    copylist.push_back((p);
+                }
+            }
+        }
+    }
+
+    cout << to_string(new_P) << endl;
+    cout << CFG<V_t, S_t>(new_V, sigma_, new_P, S_, NULLABLES_) << endl;
+    
+    // and replace with that variable
+    // now it has variables to collections of only
+    // variable or only terminals
+    // then divide more than 2 variables or terminals
 }
+
+// template <typename V_t, typename S_t>
+// CFG<int, S_t> baseCFG(int start) const
+// {
+//     unordered_map<V_t, int> mapper;
+
+//     mapper[S_] = start++;
+
+//     auto V = V_ - {S_};
+
+//     for (auto )
+// }
 
 template <typename V_t, typename S_t>
 bool belongs(list<variant<V_t, S_t>> & varlist, unordered_set<V_t> & s)
@@ -104,12 +205,37 @@ bool belongs(list<variant<V_t, S_t>> & varlist, unordered_set<V_t> & s)
 }
 
 template <typename V_t, typename S_t>
+void CFG<V_t, S_t>::add_production(const V_t & v, const Body & b)
+{
+    V_.insert(v);
+    bool flag = true;
+    for (auto & sym: b)
+    {
+        if (sym.index() == 0)
+        {
+            V_t var = get<0>(sym);
+            V_.insert(var);
+            flag = false;
+        }
+        else
+        {
+            S_t term = get<1>(sym);
+            sigma_.insert(term);
+        }
+    }
+
+    if (flag) TERMINALS_.insert(v);
+
+    P_[v].insert(b);
+}
+
+template <typename V_t, typename S_t>
 ostream & operator<<(ostream & cout, const variant<V_t, S_t> & v)
 {
     const int index = v.index();
     // cout << "<" << index << " ";
     if (index == 0)
-        cout << get<0>(v);
+        cout << '[' << get<0>(v) << ']';
     else
         cout << get<1>(v);
     
@@ -185,25 +311,9 @@ void CFG<V_t, S_t>::remove_E_productions()
                     continue;
                 }
                 
-                // auto new_symlis = symlis;
-                // auto it = find(symlis.rbegin(), symlis.rend(), *q);
-                // new_symlis.remove(*q);
-
                 auto new_symlis = list<Symbol>(symlis.begin(), q);
                 q++;
                 new_symlis.insert(new_symlis.end(), q, symlis.end());
-
-                // cout << "new: [";
-                // for (auto x: new_symlis)
-                // {
-                //     cout << x;
-                // }
-                // cout << "] old: [";
-                // for (auto x: symlis)
-                // {
-                //     cout << x;
-                // }
-                // cout << "]" << endl;
 
                 if (!new_symlis.empty())
                 {
@@ -316,7 +426,7 @@ void CFG<V_t, S_t>::remove_unit_productions()
 
                 // std::variant<V_t, S_t> v;
 
-                cout << "variant: " <<  typeid(var).name() << endl;
+                // cout << "variant: " <<  typeid(var).name() << endl;
                 std::variant<V_t, S_t> v(std::in_place_index<0>, var);
                 
                 // // v.emplace<0>(var);
@@ -334,37 +444,24 @@ void CFG<V_t, S_t>::remove_unit_productions()
 
 }
 
+template < typename V_t, typename S_t >
+bool is_associate(const V_t & v, const list<variant<V_t, S_t> > & l)
+{
+    for (auto sym: l)
+    {
+        int index = sym.index();
+        if (index == 1)
+            continue;
+
+        if (get<0>(sym) == v) return true;
+    }
+
+    return false;
+}
+
 template <typename V_t, typename S_t>
 void CFG<V_t, S_t>::remove_useless_variables()
 {
-    // unordered_set<V_t> TERMINALS_;
-    // for (auto var: V_)
-    // {
-    //     auto it = P_.find(var);
-
-    //     if (it == P_.end()) continue;
-    
-    //     Bodies sentinals = it->second;
-    //     for (auto sent: sentinals)
-    //     {
-    //         bool flag = false;
-    //         auto p = sent.begin();
-    //         while (p != sent.end())
-    //         {
-    //             auto sym = *p;
-    //             int index = sym.index();
-    //             if (index)
-    //             {
-    //                 TERMINALS_.insert(var);
-    //                 flag = true;
-    //             }
-    //             p++;
-    //         }
-            
-    //         if (flag) break;
-    //     }
-    // }
-
     cout << "TERMINALS: " << (TERMINALS_ | NULLABLES_) << endl;
 
     Setv T = (TERMINALS_ | NULLABLES_);
@@ -415,32 +512,37 @@ void CFG<V_t, S_t>::remove_useless_variables()
     cout << "USELESS_ " << V_ - T << endl;
     Setv U = V_ - T;
 
-    V_ = T;
+    MapvB newP;
+    
     for (auto var: V_)
     {
         auto it = P_.find(var);
         if (it == P_.end()) continue;
+        
+        if (is_member(var, U))
+        {
+            cout << var << endl;
+            continue;
+        }
+        
+        auto copy = it->second;
 
         for (auto symlis: it->second)
         {
-            auto p = symlis.begin();
-
-            while (p != symlis.end())
+            for (auto useless: U)
             {
-                auto sym = *p;
-                int index = sym.index();
-
-                if (index == 0)
+                if (is_associate(useless, symlis))
                 {
-                    V_t var = get<0>(sym);
-
-                    if ()
+                    copy.erase(symlis);
+                    break;
                 }
             }
-            
         }
+
+        newP[var] = copy;
     }
-    
+    V_ = T;
+    P_ = newP;
 }
 
 // class Parse_Tree
