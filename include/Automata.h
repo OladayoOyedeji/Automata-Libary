@@ -54,7 +54,7 @@ void delim(const string &input, unordered_set<int> &F)
         {
             if (i != j)
             {
-                F.insert(stoi(substr(i, j-i)));
+                F.insert(stoi(input.substr(i, j-i)));
                 i=j;
             }
             i++;j++;
@@ -65,10 +65,12 @@ void delim(const string &input, unordered_set<int> &F)
         }
     }
     if (input[i] != ' ')
-        F.insert(stoi(substr(i, j-i)));
+        F.insert(stoi(input.substr(i, j-i)));
 }
 
-void input_DFA(RegularLanguage & rl)
+void input_NFA(RegularLanguage<int, string> & rl)
+{}
+void input_DFA(RegularLanguage<int, string> & rl)
 {
     // get alphabets
     cout << "Input the transition alphabets seperate with space: ";
@@ -124,12 +126,13 @@ void input_DFA(RegularLanguage & rl)
                     cout << "enter transition state ";
                     cin >> transition_state;
                 }
-                transition[{i, p}] = transition_state;
+                transition[{state_no, p}] = transition_state;
             }
         }
     }
 
     unordered_set<int> F_;
+    string final_input;
     cout << "choose final states seperate with space: ";
     getline(cin, final_input);
     delim(final_input, F_);
@@ -151,9 +154,12 @@ void test_CFG();
 // void test_DFA_inputs();
 // void test_DFA();
 
+void sim_Automata(RegularLanguage<int, string> & rl)
+{}
+
 void regular_lang_test()
 {
-    RegularLanguage regular_language;
+    RegularLanguage<int, string> regular_language;
     while (1)
     {
         char input;
@@ -166,20 +172,20 @@ void regular_lang_test()
         {
             case 'd':
             {
-                input_DFA();
+                input_DFA(regular_language);
                 break;
             }
             case 'n':
             {
-                input_NFA();
+                input_NFA(regular_language);
                 break;
             }
             case 'r':
             {
-                input_Regex();
+                /* input_Regex(regular_language); */
                 break;
             }
-            default:
+            /* default: */
         }
 
         if (input == 'q') break;

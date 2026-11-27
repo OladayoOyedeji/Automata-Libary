@@ -48,7 +48,6 @@ public:
         }
         N_ = new NFA(sigma, states, final_states, start_state, transitions, epsilon_transition);
     }
-    const DFA_s & powerset_construction() const;
     const DFA_s & powerset_construction() const
     {
         auto q0 = N_.epsilon_closure({N_->q0_});
@@ -104,7 +103,118 @@ public:
 private:
     NFA<Q_t, S_t> * N_;
     DFA<Q_t, S_t> * M_;
-    Regex * regex_;
+    RegEx * regex_;
+};
+
+struct RegularLanguageTester
+{
+    void test_DFA_acceptance()
+    {
+        // DFA<int, string> M;
+        // input_DFA(M);
+
+        // input_word(word);
+
+        // M(word);
+    }
+    
+    void test_NFA_acceptance()
+    {
+        // NFA<int, string> N;
+        // input_NFA(N);
+
+        // input_word(word);
+
+        // N(word);
+    }
+    void test_Regex_acceptance()
+    {
+        // RegEx r;
+        // input_DFA(r);
+
+        // input_word(word);
+
+        // r(word);
+    }
+    
+    void complement_of_DFA()
+    {
+        // DFA<int, string> M;
+        // input_DFA(M);
+
+        // cout << compDFA() << endl;
+    }
+    void intersection_of_DFA()
+    {
+        // NFA<int, string> M0;
+        // input_DFA(M0);
+
+        // NFA<int, string> M1;
+        // input_DFA(M1);
+
+        // cout << M0.intersection_(M1) << endl;
+    }
+    void union_of_NFA()
+    {
+        // NFA<int, string> N0;
+        // input_DFA(N0);
+
+        // NFA<int, string> N1;
+        // input_DFA(N1);
+
+        // cout << N0.union_(N1) << endl;
+    }
+    void concantenation_of_NFA()
+    {
+        // NFA<int, string> N0;
+        // input_DFA(N0);
+
+        // NFA<int, string> N1;
+        // input_DFA(N1);
+
+        // cout << N0.concatenate(N1) << endl;
+    }
+    void klene_star_NFA()
+    {
+        // NFA<int, string> N0;
+        // input_DFA(N0);
+
+        // NFA<int, string> N1;
+        // input_DFA(N1);
+
+        // cout << N0.KleneStar() << endl;
+    }
+
+    void DFA_to_NFA_conversion();
+    void NFA_to_DFA_converstion()
+    {
+        // NFA<int, string> N;
+        // input_DFA(N);
+
+        // cout << powerset_construction(N) << endl;
+    }
+    void NFA_to_Regex_conversion()
+    {
+        // NFA<int, string> N;
+        // input_DFA(N);
+
+        // cout << RegEx(N) << endl;
+    }
+    void Regex_to_NFA_conversion()
+    {
+        // RegEx r;
+        // input_Regex(r);
+
+        // cout << NFA_conversion(r) << endl;
+    }
+    
+    void DFA_minimization()
+    {
+        // DFA<int, string> M;
+        // input_DFA(M);
+
+        // cout << M.minimizeDFA() << endl;
+    }
 };
 
 #endif
