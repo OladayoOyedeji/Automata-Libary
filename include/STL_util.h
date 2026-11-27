@@ -14,6 +14,18 @@
 #include <variant>
 
 using namespace std;
+template <typename V_t, typename S_t>
+ostream & operator<<(ostream & cout, const variant<V_t, S_t> & v)
+{
+    const int index = v.index();
+    // cout << "<" << index << " ";
+    if (index == 0)
+        cout << '[' << get<0>(v) << ']';
+    else
+        cout << get<1>(v);
+    
+    return cout;
+}
 
 //=============================================================================
 // Prototypes

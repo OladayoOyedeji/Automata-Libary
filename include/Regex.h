@@ -87,59 +87,6 @@ public:
         return R;
     }
 
-    DFAic powerset_construction() const
-    {
-        Seti q0 = N_.epsilon_closure({N_.q0_});
-        int i = 0;
-        cout << i << " : " << q0 << endl;
-        // int x;
-        // cin >> x;
-        SuperSeti Q;
-        SuperSeti F;
-        unordered_map<pair<Seti, char>, Seti> delta;
-
-        stack<Seti> fringe;
-        fringe.push(q0);
-
-        while (!fringe.empty())
-        {
-            Seti top = fringe.top();
-            fringe.pop();
-            Q.insert(top);
-            
-            Seti intersect = top & N_.F_;
-            F.insert(intersect);
-
-            for (auto a: N_.sigma_)
-            {
-                Seti next;
-                for (auto q: top)
-                {
-                    auto it = N_.delta_.find({q, a});
-                    if (it != N_.delta_.end())
-                        next |= it->second;
-                }
-
-                next = N_.epsilon_closure(next);
-                cout << i << " : " << next << endl;
-                // int x;
-                // cin >> x;
-                delta[{top, a}] = next;
-
-                if (!is_member(next, Q))
-                {
-                    fringe.push(next);
-                }
-            }
-        }
-
-        DFAic M(N_.sigma_, Q, F, q0, delta);
-
-        // cout << M.minimizeDFA() << endl;
-        
-        return M;
-    }
-    
     NFA<int, char> N_;
     string regex_;
     

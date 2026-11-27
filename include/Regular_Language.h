@@ -3,95 +3,108 @@
 
 #include "DFA.h"
 #include "NFA.h"
-
+#include "Regex.h"
 
 template <typename Q_t, typename S_t>
-std::set<Q_t> epsilon_closure(const std::set<Q_t>& start) const
+class RegularLanguage
 {
-    std::set<Q_t> done;
-    std::set<Q_t> boundary = start;
-
-    while (!boundary.empty())
+    using DFA_s = DFA<unordered_set<Q_t>, S_t>;
+public:
+    // RegularLanguage(DFA<Q_t, S_t> * M=NULL, NFA<Q_t S_t> * N=NULL,
+    //     Regex * regex=NULL)
+    //     : N_(M), M_(N), regex_(regex)
+    // {}
+    RegularLanguage()
+        : N_(NULL), M_(NULL), regex_(NULL)
+    {}
+    ~RegularLanguage()
     {
-        std::set<Q_t> next;
-
-        for (const auto& q : boundary)
-        {
-            done.insert(q);
-
-            auto it = delta.find({q, ""});
-            if (it == delta.end())
-                continue;
-
-            for (const auto& p : it->second)
-            {
-                if (done.count(p) == 0 && boundary.count(p) == 0)
-                    next.insert(p);
-            }
-        }
-
-        boundary = std::move(next);
+        if (N_ != NULL)
+            delete N_;
+        if (M_ != NULL)
+            delete M_;
+        if (regex_ != NULL)
+            delete regex_;
     }
-
-    return done;
-}
-
-template <typename Q_t, typename S_t>
-std::set<Q_t> epsilon_closure(const Q_t& q) const
-{
-    return epsilon_closure(std::set<Q_t>{q});
-}
-
-template <typename Q_t, typename S_t>
-DFA<std::set<Q_t>> powerset_construction() const
-{
-    using S = std::set<Q_t>;
-
-    const S start = epsilon_closure(q0_);
-
-    std::set<S> states;
-    std::set<S> accepting;
-    std::map<std::pair<S, std::string>, S> transitions;
-
-    std::stack<S> fringe;
-    fringe.push(start);
-    states.insert(start);
-
-    while (!fringe.empty())
+    void add_DFA(const unordered_set<S_t> & sigma,        const unordered_set<Q_t> & states,
+                 const unordered_set<Q_t> & final_states, const Q_t & start_state,
+                 const unordered_map< pair<Q_t, S_t>, Q_t> & transitions)
     {
-        S top = fringe.top();
-        fringe.pop();
-
-        // accepting if it contains any NFA accepting state
-        for (const auto& q : top)
+        if (M_ != NULL)
         {
-            if (F_.count(q))
-            {
-                accepting.insert(top);
-                break;
-            }
+            delete M_;
         }
-
-        for (const auto& a : alphabet_)
-        {
-            S moved;
-            for (const auto& q : top)
-            {
-                auto it = delta.find({q, a});
-                if (it != delta.end())
-                    moved.insert(it->second.begin(), it->second.end());
-            }
-
-            S next = epsilon_closure(moved);
-            transitions[{top, a}] = next;
-
-            if (states.insert(next).second)   // true if newly discovered
-                fringe.push(next);
-        }
+        M_ = new DFA(sigma, states, final_states, start_state, transitions);
     }
+    
+    void add_NFA(const unordered_set<S_t> & sigma,        const unordered_set<Q_t> & states,
+                 const unordered_set<Q_t> & final_states, const Q_t & start_state,
+                 const unordered_map< pair<Q_t, S_t>, unordered_set<Q_t> > & transitions,
+                 const unordered_map<Q_t, unordered_set<Q_t>> & epsilon_transition)
+    {
+        if (N_ != NULL)
+        {
+            delete N_;
+        }
+        N_ = new NFA(sigma, states, final_states, start_state, transitions, epsilon_transition);
+    }
+    const DFA_s & powerset_construction() const;
+    const DFA_s & powerset_construction() const
+    {
+        auto q0 = N_.epsilon_closure({N_->q0_});
+        int i = 0;
+        
+        unordered_set< unordered_set<Q_t> > Q;
+        unordered_set< unordered_set<Q_t> > F;
+        unordered_map<pair<Seti, char>, Seti> delta;
 
-    return DFA<S>(states, alphabet_, transitions, start, accepting);
-}
+        stack<Seti> fringe;
+        fringe.push(q0);
 
+        while (!fringe.empty())
+        {
+            Seti top = fringe.top();
+            fringe.pop();
+            Q.insert(top);
+            
+            Seti intersect = top & N_.F_;
+            F.insert(intersect);
+
+            for (auto a: N_.sigma_)
+            {
+                Seti next;
+                for (auto q: top)
+                {
+                    auto it = N_.delta_.find({q, a});
+                    if (it != N_.delta_.end())
+                        next |= it->second;
+                }
+
+                next = N_.epsilon_closure(next);
+                cout << i << " : " << next << endl;
+                // int x;
+                // cin >> x;
+                delta[{top, a}] = next;
+
+                if (!is_member(next, Q))
+                {
+                    fringe.push(next);
+                }
+            }
+        }
+
+        DFA_s M(N_.sigma_, Q, F, q0, delta);
+
+        // cout << M.minimizeDFA() << endl;
+        
+        return M;
+    }
+    
+    
+private:
+    NFA<Q_t, S_t> * N_;
+    DFA<Q_t, S_t> * M_;
+    Regex * regex_;
+};
 
 #endif

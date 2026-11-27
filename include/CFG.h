@@ -5,9 +5,51 @@
 #include "helpers.h"
 #include <variant>
 
+#define evaluate_mid_list(list)                                         \
+    do{                                                                 \
+        if (list.size() >= 2)                                           \
+        {                                                               \
+            variant<V_t, S_t> p;                                        \
+            V_t var;                                                    \
+            if (symlist_replacement.find(list) != symlist_replacement.end()) \
+            {                                                           \
+                var = symlist_replacement[list];                        \
+                p.template emplace<0>(var);                             \
+                copylist.push_back((p));                                \
+            }                                                           \
+            else                                                        \
+            {                                                           \
+                var = get_new_state(new_V);                             \
+                new_V.insert(var);                                      \
+                p.template emplace<0>(var);                             \
+                                                                        \
+                copylist.push_back(p);                                  \
+                symlist_replacement[list] = var;                        \
+            }                                                           \
+                                                                        \
+            if (list.size() > 2)                                        \
+            {                                                           \
+                /* add var into unprocessed */                          \
+                unprocessed_P[var].insert(list);                        \
+            }                                                           \
+            else                                                        \
+            {                                                           \
+                new_new_P[var].insert(list);                            \
+            }                                                           \
+        }                                                               \
+        else                                                            \
+        {                                                               \
+            copylist.insert(copylist.end(), list.begin(), list.end());  \
+        }                                                               \
+    }while(0)                                                   
+
+
 template <typename V_t, typename S_t>
 std::ostream & operator<<(ostream & cout, const variant<V_t, S_t> & v);
 
+//===================================================================
+//
+//===================================================================
 template <typename V_t, typename S_t >
 class CFG
 {
@@ -54,30 +96,9 @@ public:
     Setv  TERMINALS_;
 };
 
-// template< typename V_t, typename S_t >
-// void get_V_T_variables(unordered_map<V_t, T_t> & m) const
-// {
-//     for (auto var: V_)
-//     {
-//         auto it = P_.find(var);
-        
-//         if (it == P_.end()) continue;
-        
-//         for (auto symlis: it->second)
-//         {
-//             if (symlis.size() == 1)
-//             {
-//                 auto p = symlis.begin();
-//                 int index = p->index();
-//                 if (index == 1)
-//                 {
-//                     m[var] = get<0>(*p);
-//                 }
-//             }
-//         }
-//     }
-// }
-
+//==========================================================================================
+//
+//==========================================================================================
 template <typename V_t, typename S_t>
 void CFG<V_t, S_t>::Normalize()
 {
@@ -140,54 +161,61 @@ void CFG<V_t, S_t>::Normalize()
         }
     }
 
-    // split each list into 2
-    uno4ered_map<Body, V_t > symlist_replacement;
-    for (auto [variables, bodies]: new_P)
-    {
-        for (auto symlist: bodies)
-        {
-            if (symlist.size() <= 2) continue;
-
-            Body list1, list2;
-            
-            auto mid = next(symlist.begin(), symlist.size() / 2);
-
-            list1.splice(list1.begin(), symlist, mid, symlist.end());
-            list2.splice(list2.begin(), symlist, symlist.begin(), mid);
-
-            if (list1.size() >= 2)
-            {
-                variant<V_t, S_t> p, q;
-                if (symlist_replacement.find(list1) != symlist_replacement.end())
-                {
-                    p.template emplace<0>(symlist_replacement[list1]);
-                    copylist.push_back((p);
-                }
-            }
-        }
-    }
-
     cout << to_string(new_P) << endl;
     cout << CFG<V_t, S_t>(new_V, sigma_, new_P, S_, NULLABLES_) << endl;
-    
+    // split each list into 2
+    unordered_map<Body, V_t > symlist_replacement;
+    Setv new_new_V;
+    // auto unprocessed_V = new_V;
+    MapvB unprocessed_P = new_P;
+    MapvB new_new_P;
+    while (unprocessed_P.size() != 0)
+    {
+        auto copy = unprocessed_P;
+        unprocessed_P.clear();
+        for (auto [variable, bodies]: copy)
+        {
+            // v -> v1v2v3....vn | others
+            for (auto symlist: bodies)
+            {
+                // take v1v2v3...vn
+                Body copylist;
+                if (symlist.size() <= 2)
+                {
+                    new_new_P[variable].insert(symlist);
+                    continue;
+                }
+
+            
+                // divide v1...vmid | vmid....vn
+                Body list1, list2;
+            
+                auto mid = next(symlist.begin(), symlist.size() / 2);
+            
+                list1.insert(list1.begin(), symlist.begin(), mid);
+                list2.insert(list2.begin(), mid, symlist.end());
+                cout << list1 << ' ' << list2 << endl;
+
+                evaluate_mid_list(list1);
+
+                evaluate_mid_list(list1);
+                new_new_P[variable].insert(copylist);
+            }
+        }
+        
+    }
+    cout << to_string(new_new_P) << endl;
+    cout << CFG<V_t, S_t>(new_V, sigma_, new_new_P, S_, NULLABLES_) << endl;
     // and replace with that variable
     // now it has variables to collections of only
     // variable or only terminals
     // then divide more than 2 variables or terminals
 }
 
-// template <typename V_t, typename S_t>
-// CFG<int, S_t> baseCFG(int start) const
-// {
-//     unordered_map<V_t, int> mapper;
 
-//     mapper[S_] = start++;
-
-//     auto V = V_ - {S_};
-
-//     for (auto )
-// }
-
+//==========================================================================================
+//
+//==========================================================================================
 template <typename V_t, typename S_t>
 bool belongs(list<variant<V_t, S_t>> & varlist, unordered_set<V_t> & s)
 {
@@ -204,6 +232,9 @@ bool belongs(list<variant<V_t, S_t>> & varlist, unordered_set<V_t> & s)
     return true;
 }
 
+//==========================================================================================
+//
+//==========================================================================================
 template <typename V_t, typename S_t>
 void CFG<V_t, S_t>::add_production(const V_t & v, const Body & b)
 {
@@ -229,19 +260,9 @@ void CFG<V_t, S_t>::add_production(const V_t & v, const Body & b)
     P_[v].insert(b);
 }
 
-template <typename V_t, typename S_t>
-ostream & operator<<(ostream & cout, const variant<V_t, S_t> & v)
-{
-    const int index = v.index();
-    // cout << "<" << index << " ";
-    if (index == 0)
-        cout << '[' << get<0>(v) << ']';
-    else
-        cout << get<1>(v);
-    
-    return cout;
-}
-
+//==========================================================================================
+//
+//==========================================================================================
 template <typename V_t, typename S_t>
 void CFG<V_t, S_t>::remove_E_productions()
 {
@@ -331,6 +352,9 @@ void CFG<V_t, S_t>::remove_E_productions()
     
 }
 
+//==========================================================================================
+//
+//==========================================================================================
 template <typename V_t, typename S_t>
 void CFG<V_t, S_t>::remove_unit_productions()
 {
@@ -444,6 +468,9 @@ void CFG<V_t, S_t>::remove_unit_productions()
 
 }
 
+//==========================================================================================
+//
+//==========================================================================================
 template < typename V_t, typename S_t >
 bool is_associate(const V_t & v, const list<variant<V_t, S_t> > & l)
 {
@@ -459,6 +486,9 @@ bool is_associate(const V_t & v, const list<variant<V_t, S_t> > & l)
     return false;
 }
 
+//==========================================================================================
+//
+//==========================================================================================
 template <typename V_t, typename S_t>
 void CFG<V_t, S_t>::remove_useless_variables()
 {
@@ -545,17 +575,9 @@ void CFG<V_t, S_t>::remove_useless_variables()
     P_ = newP;
 }
 
-// class Parse_Tree
-// {
-//     Parse_Tree_Node root_;
-// };
-
-// class Parse_Tree_Node
-// {
-//     Token x;
-//     vector<Parse_Tree_Node> children_;
-// };
-
+//==========================================================================================
+//
+//==========================================================================================
 template <typename V_t, typename S_t>
 ostream & operator<<(ostream & cout, const CFG<V_t, S_t> & G)
 {

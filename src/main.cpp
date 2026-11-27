@@ -1,20 +1,4 @@
-#include "DFA.h"
-#include "NFA.h"
-#include "CFG.h"
-#include "Regex.h"
-
-// class Var: public string
-// {};
-
-// class Term: public string
-// {};
-
-// ostream & operator<<(ostream & cout, const Var & v)
-// {
-//     cout << v
-    
-//     return cout;
-// }
+#include "Automata.h"
 
 int main()
 {
