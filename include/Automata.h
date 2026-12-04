@@ -10,6 +10,7 @@
 #include "Regular_Language.h"
 #include "Context_Free_Language.h"
 
+
 void range_setter(unordered_set<int> & states, int n)
 {
     for (int i = 0; i < n; i++)

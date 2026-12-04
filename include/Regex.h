@@ -41,6 +41,9 @@ public:
     RegEx(const RegEx & r)
         : N_(r.N_)
     {}
+    RegEx(const unordered_set<char> & alphabet)
+        : N_(alphabet, {0}, {0}, 0, {}, {})
+    {}
     RegEx & operator=(const RegEx & r)
     {
         N_ = r.N_;

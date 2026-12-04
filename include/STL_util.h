@@ -12,6 +12,7 @@
 #include <queue>
 #include <algorithm>
 #include <variant>
+#include <tuple>
 
 using namespace std;
 template <typename V_t, typename S_t>
@@ -26,6 +27,7 @@ ostream & operator<<(ostream & cout, const variant<V_t, S_t> & v)
     
     return cout;
 }
+
 
 //=============================================================================
 // Prototypes
@@ -117,6 +119,9 @@ namespace std
     
     template < typename S, typename T >
     std::string to_string(const std::pair< S, T > & x);
+
+    template < typename S, typename T, typename U >
+    std::string to_string(const std::tuple< S, T, U > & x);
 
     template < typename S, typename T >
     std::string to_string(const std::variant< S, T > & x);
@@ -365,6 +370,16 @@ namespace std
             ")";
     }
 
+    template < typename S, typename T, typename U >
+    std::string to_string(const std::tuple< S, T, U > & x)
+    {
+        return std::string("(") +
+            to_string(get<0>(x)) + ", " +
+            to_string(get<1>(x)) + ", " +
+            to_string(get<2>(x))
+            ")";
+    }
+
     template < typename S, typename T >
     std::string to_string(const std::variant< S, T > & x)
     {
@@ -459,6 +474,16 @@ namespace std
         }
     };
 
+    template < typename S, typename T, typename U >
+    struct hash< std::pair< S, T, U > >
+    {
+        size_t operator()(const std::tuple< S, T, U > & x) const
+        {
+            std::hash< std::string > hasher;
+            return hasher(std::to_string(x));
+        }
+    };
+
     // template < typename S, typename T >
     // struct hash< std::variant< S , T > >
     // {
@@ -498,7 +523,13 @@ namespace std
         size_t operator()(const std::unordered_set< T > & x) const
         {
             std::hash< std::string > hasher;
-            return hasher(std::to_string(x));
+            size_t hash = 0;
+            for (auto s: x)
+            {
+                hash ^= std::hash<T>{}(s) + 0x9e3779b9;
+            }
+            return hash// er(std::to_string(x))
+                ;
         }
     };
 
@@ -531,6 +562,21 @@ bool is_member(const S & e,
                const T & X)
 {
     return X.find(e) != X.end();
+}
+
+//-----------------------------------------------------------------------------
+// Implementation of subset
+//-----------------------------------------------------------------------------
+template < typename S>
+bool is_subset(const unordered_set<S> & set, const unordered_set<S> & subset)
+{
+    for (const auto & m: subset)
+    {
+        cout << '\t' << m << ' ' << set << endl;
+        if (!is_member(m, set))
+            return false;
+    }
+    return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -826,6 +872,24 @@ template < typename T >
 std::ostream & operator<<(std::ostream & cout, const std::set< T > & s)
 {
     cout << to_string(s);
+    return cout;
+}
+
+template <typename T>
+ostream & operator<<(ostream & cout, const stack<T> & s)
+{
+    cout << '[';
+    string delim = "";
+    stack<T> scopy = s;
+    
+    while (!scopy.empty())
+    {
+        cout << delim << scopy.top();
+        delim = ", ";
+        scopy.pop();
+    }
+    cout << ']';
+
     return cout;
 }
 

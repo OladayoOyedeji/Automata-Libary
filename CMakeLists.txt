@@ -27,3 +27,9 @@ add_custom_target(c
     COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target clean
     USES_TERMINAL
 )
+
+set(COMPILE_OPTIONS "$<$<CONFIG:Debug>:-fmax-erros=3;-Wall;-Werror;-Wextra;"
+  "-Wpendantic;-Wconversion;-g;-fsanitize=address>"
+)
+
+add_compile_options(${COMPILE_OPTIONS})

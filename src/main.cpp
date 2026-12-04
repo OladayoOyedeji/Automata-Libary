@@ -1,96 +1,95 @@
-#include "Automata.h"
+#include "Regular_Language.h"
+#include "Context_Free_Language.h"
+
+void print_menu()
+{
+    cout << "Regular Language: \n"
+         << "\t[1] DFA acceptance\n"
+         << "\t[2] NFA acceptance\n"
+         << "\tRegular closed operators\n"
+         << "\t\t[3] Complement of DFA\n"
+         << "\t\t[4] Intersections of DFA\n"
+         << "\t\t[5] Union of NFAs\n"
+         << "\t\t[6] Concatenation os NFAs\n"
+         << "\t\t[7] Klene Star of NFA\n"
+         << "\t[8] DFA to NFA\n"
+         << "\t[9] NFA to DFA (powerset construction)\n"
+         << "\t[10] DFA minimization\n"
+         << "\t[11] Regex acceptance\n"
+         << "\t[12] NFA to Regex\n"
+         << "\t[13] Regex to NFA\n"
+         << "[99] Quit" << endl;;
+}
 
 int main()
 {
-    typedef string Q_t;
-    typedef string S_t;
-    typedef pair< Q_t, S_t > Q_t_S_t;
-    typedef unordered_map< Q_t_S_t, Q_t > D_t;
-    typedef unordered_map< Q_t_S_t, unordered_set<Q_t> > DN_t;
-    typedef unordered_map<Q_t, unordered_set<Q_t>> ET_t;
+    cout << "Automata Library 1.0\n";
+    int input;
     
-//     // Basic construction
-//     cout << RegEx(";") << endl;            // empty string (epsilon): edge case
-//     cout << RegEx("z") << endl;
-//     cout << RegEx("abcdef") << endl;
+    print_menu();
+    input = read_int("What do you want to test: ");
 
-// // Union
-//     cout << (RegEx("a") | RegEx("a")) << endl;          // same operand twice
-//     cout << (RegEx("a") | RegEx("b") | RegEx("c")) << endl;   // chained
-//     cout << (RegEx("ab") | RegEx("")) << endl;          // union with epsilon
-
-// // Concatenation
-//     cout << (RegEx("a") & RegEx("b")) << endl;
-//     cout << (RegEx("ab") & RegEx("cd")) << endl;
-//     cout << (RegEx("") & RegEx("a")) << endl;           // epsilon is identity
-//     cout << (RegEx("a") & RegEx("")) << endl;
-
-// // Star
-//     cout << *RegEx("a") << endl;
-//     cout << *RegEx("") << endl;                         // epsilon* is epsilon
-//     cout << *(*RegEx("a")) << endl;                     // star of star
-//     cout << *(RegEx("a") | RegEx("b")) << endl;         // (a|b)*
-
-// // Plus
-//     cout << +RegEx("a") << endl;
-//     cout << +(RegEx("a") | RegEx("b")) << endl;         // (a|b)+
-//     cout << +(*RegEx("a")) << endl;                     // (a*)+
-
-// // Precedence and nesting
-//     cout << ((RegEx("a") | RegEx("b")) & RegEx("c")) << endl;   // (a|b)c
-    
-//     RegEx r = ((RegEx("a") | RegEx("b")) & RegEx("c"));
-//     cout << r << endl;
-//     // cout << r.N_.epsilon_closure({0}) << endl;
-//     cout << r.powerset_construction() << endl;
-//     // cout << (RegEx("a") | (RegEx("b") & RegEx("c"))) << endl;   // a|bc
-//     // cout << *(RegEx("ab") | RegEx("cd")) << endl;
-//     // cout << (*RegEx("a") & *RegEx("b")) << endl;                // a*b*
-    CFG<int, char> G('S');
-// //     cout << G << endl;
-    typedef variant<int, char> Symbol;
-    typedef list<Symbol>            Body;
-
-    std::variant<int, char> x;
-    std::variant<int, char> y;
-    x.emplace<0>('A');
-    
-    y.emplace<0>('C');
-
-    
-    Body body = {x, y, x};
-    G.add_production('S', body);
-    
-    x.emplace<1>('a');
-    y.emplace<0>('A');
-    body = {x, y, x};
-    G.add_production('A', body);
-
-    y.emplace<0>('B');
-    body = {y};
-    G.add_production('A', body);
-
-    x.emplace<0>('C');
-    body = {x};
-    G.add_production('A', body);
-
-    x.emplace<1>('b');
-    y.emplace<0>('B');
-    body = {x, y};
-    G.add_production('B', body);
-    
-    body = {x};
-    G.add_production('B', body);
-
-    x.emplace<1>('c');
-    y.emplace<0>('C');
-    body = {x, y};
-    G.add_production('C', body);
-
-    G.add_e_transition('C');
-    
-    G.Normalize();
-    cout << G << endl;
+    while (input != 99)
+    {
+        switch (input)
+        {
+            case 1:
+            {
+                RegularLanguageTester::test_DFA_acceptance();
+                break;
+            }
+            case 2:
+            {
+                RegularLanguageTester::test_NFA_acceptance();
+                break;
+            }
+            case 3:
+            {
+                RegularLanguageTester::complement_of_DFA();
+                break;
+            }
+            case 4:
+            {
+                RegularLanguageTester::intersection_of_DFA();
+                break;
+            }
+            case 5:
+            {
+                RegularLanguageTester::union_of_NFA();
+                break;
+            }
+            case 6:
+            {
+                RegularLanguageTester::concatenation_of_NFA();
+                break;
+            }
+            case 7:
+            {
+                RegularLanguageTester::klene_star_NFA();
+                break;
+            }
+            // case 8:
+            // {
+            //     RegularLanguageTester::DFA_to_NFA();
+            //     break;
+            // }
+            case 9:
+            {
+                RegularLanguageTester::NFA_to_DFA_conversion();
+                break;
+            }
+            case 10:
+            {
+                RegularLanguageTester::DFA_minimization();
+                break;
+            }
+            default:
+            {
+                cout << "Not implemented" << endl;;
+            }
+        }
+        input = read_int("What do you want to test: ");
+    }
     
     return 0;
 }

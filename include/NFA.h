@@ -54,12 +54,26 @@ public:
 
     NFA operator=(const NFA & N);
     bool operator()(const vector<S_t> & word, bool verbose=false);
-    NFA<int, S_t> union_(const NFA & N) const;
-    NFA<int, S_t> concatenate(const NFA & N) const;
-    NFA<int, S_t> KleneStar() const;
-    NFA<int, S_t> baseNFA(int start=0) const;
-    SetUq         epsilon_closure(const SetUq & S) const;
+    NFA & operator()(const SetUs & sigma, const SetUq & Q,
+                     const SetUq & F,     const Q_t   & q0,
+                     const Mapt  & delta, const Map   & epDt)
+    {
+        q0_ = q0;
+        Q_ = Q;
+        sigma_ = sigma;
+        F_ = F;
+        delta_ = delta;
+        epDt_ = epDt;
+        return *this;
+    }
+    NFA<int, S_t>   union_(const NFA & N) const;
+    NFA<int, S_t>   concatenate(const NFA & N) const;
+    NFA<int, S_t>   KleneStar() const;
+    NFA<int, S_t>   baseNFA(int start=0) const;
+    SetUq           epsilon_closure(const SetUq & S) const;
+    DFA<SetUq, S_t> powerset_construction() const;
     void insert(const S_t & a);
+    void print_graph(const string &) const;
     int size() const
     {
         return Q_.size();
@@ -73,6 +87,65 @@ public:
     Map   epDt_;
     
 };
+
+template <typename Q_t, typename S_t>
+void NFA<Q_t, S_t>::print_graph(const string & name) const
+{
+    string filename = "graph/NFA/" + name + ".dot";
+    ofstream file(filename);
+    if (!file)
+        cerr << "error openning file\n";
+    
+    unordered_map<Q_t, string> state_labeller;
+    state_labeller[q0_] = "q0";
+    
+    int label_count = 1;
+
+    file << "digraph G\n{\n\trankdir=LR\n\tgraph [ dpi = 300 ];\n";
+    for (const auto & state: Q_)
+    {
+        for (const auto & alphabet: sigma_)
+        {
+            auto p = delta_.find({state, alphabet});
+            if (p != delta_.end())
+            {
+                const auto & set1 = p->second;
+                for (const auto & qi: set1)
+                {
+                    file << "\t" << state << "->" << qi
+                         << "[label=\"" << alphabet << "\"];\n";
+                }
+            }
+            
+        }
+        
+        auto q = epDt_.find(state);
+        if (q != epDt_.end())
+        {
+            const auto & set2 = q->second;
+            for (const auto & qi: set2)
+            {
+                file << "\t" << state << "->" << qi
+                     << "[label=<&epsilon;>];\n";
+            }
+        }
+        
+        string label;
+        if (state_labeller.find(state) == state_labeller.end())
+            label = "q" + to_string(label_count++);
+        else
+            label = state_labeller[state];
+        
+        file << '\t' << state;
+        if (F_.find(state) == F_.end())
+            file << "[shape=circle";
+        else
+            file << "[shape=doublecircle";
+        file << ", fontsize=10, label=\"" + label + "\"];\n";
+    }
+    file << "}";
+    file.close();
+}
 
 template <typename Q_t, typename S_t>
 NFA<Q_t, S_t> NFA<Q_t, S_t>::operator=(const NFA<Q_t, S_t> & N)
@@ -127,7 +200,7 @@ bool NFA<Q_t, S_t>::operator()(const vector<S_t> & word, bool verbose)
     int i = 0;
     while (fringe.empty())
     {
-        pair<Q_t, int> top = fringe.pop();
+        pair<Q_t, int> top = fringe.front(); fringe.pop();
         Q_t q = top.first;
         int depth = top.second;
 
@@ -146,24 +219,25 @@ bool NFA<Q_t, S_t>::operator()(const vector<S_t> & word, bool verbose)
             SetUq children_ = it->second;
             for (auto qi: children_)
             {
-                if (!is_member(qi, closed_list))
-                {
-                    fringe.put({qi, depth+1});
-                }
+                // if (!is_member(qi, closed_list))
+                // {
+                    fringe.push({qi, depth+1});
+                    // }
             }
         }
-        else
+        // else
+        // {
+        auto it = epDt_.find(q);
+            
+        if (it != epDt_.end())
         {
-            auto it = epDt_.find(q);
             for (auto p: it->second)
             {
-                if (it != delta_.end())
-                {
-                    if (!is_member(p, closed_list))
-                        fringe.put({p, depth});
-                }
+                // if (!is_member(p, closed_list))
+                    fringe.push({p, depth});
             }
         }
+        // }
     }
     return true;
 }
@@ -178,8 +252,8 @@ NFA<int, S_t> NFA<Q_t, S_t>::union_(const NFA & N) const
     NFA<int, S_t> N0 =   baseNFA(1);
     int size_ = size();
     NFA<int, S_t> N1 = N.baseNFA(size_ + 1);
-    cout << N0 << endl;
-    cout << N1 << endl;
+    // cout << N0 << endl;
+    // cout << N1 << endl;
     int q0 = 0;
     SetUi Q = N0.Q_ | N1.Q_;
     Q.insert(q0);
@@ -197,22 +271,22 @@ NFA<int, S_t> NFA<Q_t, S_t>::union_(const NFA & N) const
     // cout << N1 << endl;
 
     epDt[q0] = {N0.q0_, N1.q0_};
-    for (auto a: sigma)
-    {
-        // delta[{q0, a}] |= delta_[{  q0_, a}] | N.delta_[{N.q0_, a}];
-        auto it = N0.delta_.find({N0.q0_, a});
-        if (it != N0.delta_.end())
-        {
-             delta[{q0, a}] = delta[{q0, a}] | it->second;
-        }
-        it = N1.delta_.find({N1.q0_, a});
-        //cout << it->second << endl;
-        if (it != N1.delta_.end())
-        {
-            // cout << delta[{q0, a}] << ' ' << it->second<< endl;
-            delta[{q0, a}] = delta[{q0, a}] | it->second;
-        }
-    }
+    // for (auto a: sigma)
+    // {
+    //     // delta[{q0, a}] |= delta_[{  q0_, a}] | N.delta_[{N.q0_, a}];
+    //     auto it = N0.delta_.find({N0.q0_, a});
+    //     if (it != N0.delta_.end())
+    //     {
+    //          delta[{q0, a}] = delta[{q0, a}] | it->second;
+    //     }
+    //     it = N1.delta_.find({N1.q0_, a});
+    //     //cout << it->second << endl;
+    //     if (it != N1.delta_.end())
+    //     {
+    //         // cout << delta[{q0, a}] << ' ' << it->second<< endl;
+    //         delta[{q0, a}] = delta[{q0, a}] | it->second;
+    //     }
+    // }
 
     return NFA<int, S_t>(sigma, Q, F, q0, delta, epDt);
 }
@@ -409,9 +483,65 @@ NFA<Q_t, S_t>::epsilon_closure(const SetUq & S) const
     return DONE;
 }
 
+template < typename Q_t, typename S_t >
+DFA< typename NFA<Q_t, S_t>::SetUq, S_t>
+NFA<Q_t, S_t>::powerset_construction() const
+{
+    SetUq q0 = epsilon_closure({q0_});
+    int i = 0;
+
+    SuperSetUq Q;
+    SuperSetUq F;
+    unordered_map<pair<SetUq, S_t>, SetUq> delta;
+
+    stack<SetUq> fringe;
+    fringe.push(q0);
+
+    while (!fringe.empty())
+    {
+        cout << "fringe: " << fringe << endl;
+        SetUq top = fringe.top();
+        fringe.pop();
+        Q.insert(top);
+
+        for (const auto & a: sigma_)
+        {
+            SetUq next;
+
+            for (const auto & q: top)
+            {
+                auto it = delta_.find({q, a});
+                if (it != delta_.end())
+                    next |= it->second;
+            }
+
+            next = epsilon_closure(next);
+
+            delta[{top, a}] = next;
+
+            cout << "possible addition to state: "<< next << ": [" << Q << ' ' << is_member(next, Q) << endl;
+            if (!is_member(next, Q))
+            {
+                fringe.push(next);
+                if ((next & F_).size() != 0)
+                    F.insert(next);
+            }
+        }
+    }
+
+    return DFA<SetUq, S_t>(sigma_, Q, F, q0, delta);
+}
+
 template <typename Q_t, typename S_t >
 ostream & operator<<(ostream & cout, const NFA< Q_t, S_t > & N)
 {
+    string name;
+    
+    cout << "What do you want to name your file: ";
+    getline(cin, name);
+    NFA<int, S_t> Ni = N.baseNFA();
+    Ni.print_graph(name);
+    
     cout << "N:" << endl;
     cout << "\tSigma: " << N.sigma_ << endl;
     cout << "\tStart State: " << N.q0_ << endl;

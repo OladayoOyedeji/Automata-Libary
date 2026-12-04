@@ -36,19 +36,33 @@ class DFA
     using Mapi = unordered_map<PairS, SetUi>;
     using Mapt = unordered_map<PairQS, Q_t>;
 public:
+    DFA()
+    {}
     DFA(const SetUs & sigma, const SetUq & Q,
         const SetUq & F,     const Q_t   & q0,
         const Mapt  & delta);
     DFA(const DFA & M);
     bool operator()(const vector<S_t> & word, bool verbose=false);
+    bool operator()(const list<S_t> & word,   bool verbose=true);
+    DFA & operator()(const SetUs & sigma, const SetUq & Q,
+                     const SetUq & F,     const Q_t   & q0,
+                     const Mapt  & delta)
+    {
+        q0_ = q0;
+        Q_ = Q;
+        sigma_ = sigma;
+        F_ = F;
+        delta_ = delta;
+        return *this;
+    }
     SuperSetUq Moore_partition_(const SuperSetUq & P) const;
-    SuperSetUq Moore_partition(const SetUq & S, const SuperSetUq & P);
+    SuperSetUq Moore_partition(const SetUq & S, const SuperSetUq & P) const ;
     DFA<SetUq, S_t> minimizeDFA() const;
     DFA<PairQQ, S_t> intersection_(const DFA & M) const;
     DFA<PairQQ, S_t> union_(       const DFA & M) const;
     DFA & compDFA();
     DFA<int, S_t> baseDFA(int start=0) const;
-    void print_graph() const;
+    void print_graph(const string &) const;
     
     Q_t   q0_;
     SetUq Q_;
@@ -58,7 +72,7 @@ public:
 };
 
 template <typename Q_t, typename S_t>
-void DFA<Q_t, S_t>::print_graph() const
+void DFA<Q_t, S_t>::print_graph(const string & name) const
 {
     // string name;
     // cout << "name the file: ";
@@ -67,9 +81,10 @@ void DFA<Q_t, S_t>::print_graph() const
     
     // filesystem::path file_path = name;
     // filesystem::create_directories(file_path.parent_path());
-    
-    ofstream file("graph/graph.dot");
 
+    string filename = "graph/DFA/" + name + ".dot";
+    ofstream file(filename);
+    
     if (!file)
         cerr << "error openning file\n";
     
@@ -86,7 +101,8 @@ void DFA<Q_t, S_t>::print_graph() const
             auto p = delta_.find({state, alphabet});
             if (p == delta_.end())
                 cerr << "problemmmmm\n";
-            file << "\t" << state << "->" << p->second << ";\n";
+            file << "\t\"" << state << "\"->\"" << p->second
+                 << "\"[label=\"" << alphabet << "\"];\n";
         }
         string label;
         if (state_labeller.find(state) == state_labeller.end())
@@ -94,7 +110,12 @@ void DFA<Q_t, S_t>::print_graph() const
         else
             label = state_labeller[state];
         
-        file << '\t' << state << "[shape=circle, fontsize=10, label=\"[" + label + "\"];\n";
+        file << "\t\"" << state << '\"';
+        if (F_.find(state) == F_.end())
+            file << "[shape=circle";
+        else
+            file << "[shape=doublecircle";
+        file << ", fontsize=10, label=\"" + label + "\"];\n";
     }
     file << "}";
     file.close();
@@ -133,34 +154,61 @@ bool DFA<Q_t, S_t>::operator()(const vector<S_t> & word, bool verbose)
 }
 
 template <typename Q_t, typename S_t>
+bool DFA<Q_t, S_t>::operator()(const list<S_t> & word, bool verbose)
+{
+    Q_t q = q0_;
+    std::cout << word << std::endl;
+
+    auto p = word.begin();
+    while (p != word.end())
+    {
+        q = delta_[{q, *p}];
+        
+        if (verbose)
+        {
+            auto p1 = p;
+            p1++;
+            vector<S_t> v(p1, word.end());
+            std::cout << std::pair<Q_t, std::vector<S_t>>(q, v) << " " << *p << std::endl;
+            p = p1;
+        }
+    }
+
+    return is_member(q, F_);
+}
+
+template <typename Q_t, typename S_t>
 typename DFA<Q_t, S_t>::SuperSetUq
 DFA<Q_t, S_t>::Moore_partition_(const SuperSetUq & P) const
 {
     SuperSetUq next;
-    for (auto & block: P)
+    for (const auto & block: P)
     {
-        SuperSetUq peices = partition(block, P);
-        next.insert(peices);
+        SuperSetUq peices = Moore_partition(block, P);
+        next |= peices;
     }
     return next;
 }
 
 template <typename Q_t, typename S_t>
 typename DFA<Q_t, S_t>::SuperSetUq
-DFA<Q_t, S_t>::Moore_partition(const SetUq & S, const SuperSetUq & P)
+DFA<Q_t, S_t>::Moore_partition(const SetUq & S, const SuperSetUq & P) const
 {
     vector<SetUq> vecP(P.begin(), P.end());
     int i = 0;
 
     unordered_map< unordered_set<int>, SetUq> P_k;
 
-    for (auto q: S)
+    for (const auto & q: S)
     {
         unordered_set<int> index;
 
-        for (auto a: sigma_)
+        for (const auto & a: sigma_)
         {
-            Q_t qf = delta_[{q, a}];
+            auto it = delta_.find({q, a});
+            if (it == delta_.end())
+                continue;
+            Q_t qf = it->second;
             for (int i = 0; i < vecP.size(); ++i)
             {
                 if (is_member(qf, vecP[i]))
@@ -174,7 +222,7 @@ DFA<Q_t, S_t>::Moore_partition(const SetUq & S, const SuperSetUq & P)
     }
 
     SuperSetUq result;
-    for (auto & kv: P_k)
+    for (const auto & kv: P_k)
     {
         result.insert(kv.second);
     }
@@ -188,20 +236,73 @@ DFA<typename DFA<Q_t, S_t>::SetUq, S_t> DFA<Q_t, S_t>::minimizeDFA() const
     SuperSetUq P;
     P.insert(Q_ - F_); P.insert(F_);
 
+    int i = 0;
     while (true)
     {
-        SuperSetUq P_t = Moore_partition(P);
-
+        cout << i++ << endl;;
+        SuperSetUq P_t = Moore_partition_(P);
+        cout << P_t << ' ' << P << ' ' << (P_t == P) << endl;
         if (P_t == P)
             break;
 
         P = P_t;
     }
 
+    cout << P << endl;
     SuperSetUq Q = P;
+    SuperSetUq F;
     SetUq q0;
+    for (const auto & q: P)
+    {
+        if (q.find(q0_) != q.end())
+        {
+            q0 = q;
+            break;
+        }
+    }
 
-    // return DFA< SetUq, S_t>(sigma_, Q, F, q0, delta);
+    unordered_map<Q_t, SetUq> blockOf;
+    for (auto& B : P)
+        for (auto& qi : B)
+            blockOf[qi] = B;
+    
+
+    unordered_map<pair<SetUq, S_t>, SetUq> delta;
+    for (auto & q: P)
+    {
+        cout << q << ' ' << F_ << endl;
+        if (is_subset(F_, q))
+        {
+            F.insert(q);
+        }
+        for (auto & a: sigma_)
+        {
+            auto p = delta_.find({*q.begin(), a});
+            if (p == delta_.end())
+                continue;
+
+            const SetUq & target = blockOf.at(p->second);
+            
+            unordered_set<Q_t> s;
+            for (auto & qi: q)
+            {
+                auto r = delta_.find({qi, a});
+                if (r == delta_.end() || blockOf.at(r->second) != target)
+                    cerr << "partitiion not stable on " << a << endl;
+                
+            }
+
+            delta[{q, a}] = target;
+            // cout << s << endl;
+            // if (P.find(s) != P.end())
+            // {
+            //     delta[{q, a}] = s;
+            // }
+            // else
+            //     cerr << "your algorithm is wrong" << endl;
+        }
+    }
+    return DFA< SetUq, S_t>(sigma_, Q, F, q0, delta);
 }
 
 template <typename Q_t, typename S_t>
@@ -258,7 +359,7 @@ DFA<int, S_t> DFA<Q_t, S_t>::baseDFA(int start) const
         F.insert(start);
 
     int i = start + 1;
-    for (auto p: Q_i)
+    for (auto &p: Q_i)
     {
         mapper[p] = i;
         Q.insert(i);
@@ -270,7 +371,7 @@ DFA<int, S_t> DFA<Q_t, S_t>::baseDFA(int start) const
     }
     unordered_map< pair<int, S_t>, int> delta;
 
-    for (auto q: Q_)
+    for (auto & q: Q_)
     {
         int key = mapper[q];
         for (auto a: sigma_)
@@ -278,9 +379,9 @@ DFA<int, S_t> DFA<Q_t, S_t>::baseDFA(int start) const
             auto it = delta_.find({q, a});
             if (it != delta_.end())
             {
-                auto p = it->second;
+                const auto & p = it->second;
                 int value = mapper[p];
-                delta[{key, a}].insert(value);
+                delta[{key, a}] = value;
             }
         }
     }
@@ -323,9 +424,15 @@ void walk(const pair<Q_t, Q_t> & qi,
 }
 
 template <typename S_t, typename Q_t >
-ostream & operator<<(ostream & cout, const DFA< S_t, Q_t > & M)
+ostream & operator<<(ostream & cout, const DFA< Q_t, S_t > & M)
 {
-    M.print_graph();
+    string name;
+    
+    cout << "What do you want to name your file: ";
+    getline(cin, name);
+    DFA<int, S_t> Mi(M.baseDFA());
+    Mi.print_graph(name);
+    
     cout << "M:" << endl;
     cout << "\tSigma: " << M.sigma_ << endl;
     cout << "\tStart State: " << M.q0_ << endl;
